@@ -221,6 +221,7 @@ header{padding-bottom:34px}
 .lock{max-width:520px;margin:12vh auto;text-align:center;color:var(--soft);font-size:18px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;max-width:min(560px,92vw);padding:14px 20px;border-radius:12px;background:#2b2b2b;color:#fff;font-size:16px;line-height:1.45;box-shadow:0 8px 30px rgb(0 0 0 / .25)}
 #toast.ok{background:var(--ok)}#toast[hidden]{display:none}
+.months small{font-size:.8em;color:var(--soft);margin-left:6px;font-weight:400}
 #pf{position:fixed;width:1px;height:1px;left:-9999px;top:0;border:0}
 </style>
 </head>
@@ -249,6 +250,7 @@ const I={
 };
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nb=s=>String(s).replace(/ (?=€|\$)|(\d) (?=\d{3})/g,(m,d)=>d?d+' ':' ');
+const nextLabel=()=>{const [y,m]=M.id.split('-').map(Number);return new Date(m===12?y+1:y,m%12,1).toLocaleDateString('fr-FR',{month:'long'})};
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const view=document.getElementById('view');
 const toast=(t,ok)=>{const el=document.getElementById('toast');el.textContent=t;el.className=ok?'ok':'';el.hidden=false;clearTimeout(el._t);el._t=setTimeout(()=>{el.hidden=true},ok?7000:9000)};
@@ -268,7 +270,7 @@ const load=()=>{K='cg-site-'+M.id;try{st=JSON.parse(localStorage.getItem(K)||'{}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
 const key=(s,f)=>s.id+'/'+f;
 const doneN=s=>s.docs.filter(d=>st[key(s,d[0])]==='ok').length;
-const monthDone=id=>{try{const x=JSON.parse(localStorage.getItem('cg-site-'+id)||'{}'),m=CACHE[id];return m&&m.companies.every(c=>!c.docs.length||c.docs.every(d=>x[c.id+'/'+d[0]]==='ok'))}catch(e){return false}};
+const monthDone=id=>{try{const x=JSON.parse(localStorage.getItem('cg-site-'+id)||'{}'),m=CACHE[id];return m&&!m.open&&m.companies.some(c=>c.docs.length)&&m.companies.every(c=>!c.docs.length||c.docs.every(d=>x[c.id+'/'+d[0]]==='ok'))}catch(e){return false}};
 const fmt=t=>{try{return new Date(t).toLocaleDateString('fr-FR',{day:'numeric',month:'long'}).replace(/^1 /,'1er ')}catch(e){return''}};
 const stamp=()=>{let ch=0;S.filter(s=>s.docs.length).forEach(s=>{const all=doneN(s)===s.docs.length,k=s.id+'/__date';if(all&&!st[k]){st[k]=Date.now();ch=1}if(!all&&st[k]){delete st[k];ch=1}});if(ch)save()};
 
@@ -290,12 +292,15 @@ async function act(kind,x,name){
 const bar=(a,b)=>`<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${a}"><i style="width:${b?Math.round(a/b*100):0}%"></i></div>`;
 const tools=(x,name,k)=>`<button class="ib" type="button" data-act="open" data-x="${x}" data-name="${esc(name)}" ${k?`data-k="${esc(k)}"`:''} title="Consulter" aria-label="Consulter">${I.eye}</button><button class="ib dl" type="button" data-act="down" data-x="${x}" data-name="${esc(name)}" title="Télécharger" aria-label="Télécharger">${I.down}</button><button class="ib pr" type="button" data-act="print" data-x="${x}" data-name="${esc(name)}" ${k?`data-k="${esc(k)}"`:''} title="Imprimer" aria-label="Imprimer">${I.print}</button>`;
 const home=()=>{stamp();const L=S.filter(s=>s.docs.length),tot=L.length,ok=L.filter(s=>doneN(s)===s.docs.length).length;
+if(M.open)return`<div class="sum paper"><p><b>Mois en cours.</b> Les documents arrivent au fil du mois. Le dossier sera complet début ${esc(nextLabel())}, avec le relevé de banque : imprime-le à ce moment-là.</p></div>
+<p class="lead">Choisis une société</p>${S.map(coRow).join('')}`;
 return`<div class="sum paper${ok===tot?' ok':''}">${ok===tot?`${I.check}<p><b>Tout est imprimé pour ${esc(M.label)}.</b><br>Les ${tot} sociétés sont terminées. Merci Papa !</p>`:`<p><b>${ok} sur ${tot}</b> sociétés imprimées</p><div class="dots">${L.map(s=>`<i class="${doneN(s)===s.docs.length?'on':''}"></i>`).join('')}</div>`}</div>
-<p class="lead">Choisis une société</p>${S.map(s=>{const n=s.docs.length,d=doneN(s),all=n>0&&d===n,w=s.docs.filter(x=>x[5]).length;return`<a class="paper co${all?' done':''}" href="#k=${KS}&m=${M.id}&c=${s.id}"><span class="mk">${all?I.check:''}</span><span class="t"><b>${esc(s.n)}</b><small>${all?`Imprimé${st[s.id+'/__date']?' le '+fmt(st[s.id+'/__date']):''} · ${n} document${n>1?'s':''}`:d?`${d} sur ${n} imprimés`:n?`${n} document${n>1?'s':''} · ${s.all[1]} pages à imprimer`:'Rien à imprimer ce mois-ci'}</small>${w?`<span class="wb">${I.hour}${w} facture${w>1?'s':''} en attente du fournisseur</span>`:''}${!all&&d?`<span class="mini"><i style="width:${Math.round(d/n*100)}%"></i></span>`:''}</span><span class="pill${all?' ok':''}">${all?'Terminé':d?'En cours':'À imprimer'}</span>${I.chev}</a>`}).join('')}`};
+<p class="lead">Choisis une société</p>${S.map(coRow).join('')}`};
+const coRow=s=>{const n=s.docs.length,d=doneN(s),all=n>0&&d===n,w=s.docs.filter(x=>x[5]).length;if(!n)return`<div class="paper co" style="cursor:default"><span class="mk"></span><span class="t"><b>${esc(s.n)}</b><small>${M.open?'Rien pour l’instant':'Rien à imprimer ce mois-ci'}</small></span></div>`;return`<a class="paper co${all?' done':''}" href="#k=${KS}&m=${M.id}&c=${s.id}"><span class="mk">${all?I.check:''}</span><span class="t"><b>${esc(s.n)}</b><small>${all?`Imprimé${st[s.id+'/__date']?' le '+fmt(st[s.id+'/__date']):''} · ${n} document${n>1?'s':''}`:d?`${d} sur ${n} imprimés`:n?(M.open?`${n} document${n>1?'s':''} pour l’instant`:`${n} document${n>1?'s':''} · ${s.all[1]} pages à imprimer`):M.open?'Rien pour l’instant':'Rien à imprimer ce mois-ci'}</small>${w?`<span class="wb">${I.hour}${w} facture${w>1?'s':''} en attente du fournisseur</span>`:''}${!all&&d?`<span class="mini"><i style="width:${Math.round(d/n*100)}%"></i></span>`:''}</span><span class="pill${all?' ok':''}">${all?'Terminé':d?'En cours':M.open?'Mois en cours':'À imprimer'}</span>${I.chev}</a>`};
 const hero=s=>{const n=s.docs.length,d=doneN(s),w=st[s.id+'/__all']==='wait',nm=`Dossier ${s.n} - ${M.label}.pdf`;
  if(d===n)return`<section class="paper hero ok"><p class="done-msg">${I.check} Tout le dossier ${esc(s.n)} est imprimé. Merci Papa !</p><div class="row-btns" style="margin-top:16px"><button class="btn" type="button" data-back>← Retour aux sociétés</button><button class="btn quiet" type="button" data-act="print" data-x="${s.x.all}" data-name="${esc(nm)}">Réimprimer le dossier</button></div></section>`;
- return`<section class="paper hero"><h3>Le dossier complet</h3><p class="what">Le sommaire${s.point?', le relevé pointé':''}, puis les ${n} documents à la suite. ${s.all[1]} pages au format A4, en une seule impression.</p>
- <div class="row-btns">${w?`<button class="btn yes" type="button" data-allok>${I.check} C’est imprimé</button>`:`<button class="btn" type="button" data-act="print" data-x="${s.x.all}" data-name="${esc(nm)}" data-all>${I.print} Imprimer le dossier</button>`}<button class="btn quiet" type="button" data-act="down" data-x="${s.x.all}" data-name="${esc(nm)}">${I.down} Télécharger</button><button class="btn quiet" type="button" data-act="open" data-x="${s.x.all}" data-name="${esc(nm)}">${I.eye} Consulter</button></div>
+ return`<section class="paper hero"><h3>Le dossier complet</h3><p class="what">${M.open?`Mois en cours : ${n} document${n>1?'s':''} pour l’instant. Le dossier sera complet début ${esc(nextLabel())}, avec le relevé de banque.`:`Le sommaire${s.point?', le relevé pointé':''}, puis les ${n} documents à la suite. ${s.all[1]} pages au format A4, en une seule impression.`}</p>
+ <div class="row-btns">${w?`<button class="btn yes" type="button" data-allok>${I.check} C’est imprimé</button>`:`<button class="btn${M.open?' quiet':''}" type="button" data-act="print" data-x="${s.x.all}" data-name="${esc(nm)}" data-all>${I.print} Imprimer le dossier</button>`}<button class="btn quiet" type="button" data-act="down" data-x="${s.x.all}" data-name="${esc(nm)}">${I.down} Télécharger</button><button class="btn quiet" type="button" data-act="open" data-x="${s.x.all}" data-name="${esc(nm)}">${I.eye} Consulter</button></div>
  <div class="how">${I.info}<p>${w?'Quand la dernière page est sortie de l’imprimante, clique sur le bouton vert <b>« C’est imprimé »</b>.':'La fenêtre d’impression s’ouvre : vérifie « A4 », puis clique sur <b>Imprimer</b>.'}</p></div></section>`};
 const recapCard=s=>{const r=s.recap;return`<section class="paper rc"><div class="rc-h"><h3>Le mois en chiffres</h3><span class="ibs">${s.point?tools(s.x.point,`Relevé pointé ${s.n} - ${M.label}.pdf`,null):''}</span></div>
 <div class="kpi"><div><span>Entrées du mois</span><b>${esc(r.in)}</b></div><div><span>Sorties du mois</span><b>${esc(r.out)}</b></div><div><span>Ventes TTC</span><b>${esc(r.vente[2])}</b><small>TVA ${esc(r.vente[1])}</small></div><div><span>Achats TTC</span><b>${esc(r.achat[2])}</b><small>TVA ${esc(r.achat[1])}</small></div></div>
@@ -312,9 +317,9 @@ ${hero(s)}
 ${s.recap?recapCard(s):''}
 <ul class="docs">${s.docs.map((x,i)=>row(s,x,i)).join('')}</ul>
 ${s.todo.length||s.have.length?`<div class="info">${s.todo.length?`<div class="paper"><h4>Encore à recevoir</h4><ul>${s.todo.map(x=>`<li>${esc(nb(x))}</li>`).join('')}</ul></div>`:''}${s.have.length?`<div class="paper"><h4>Déjà chez toi</h4><ul>${s.have.map(x=>`<li>${esc(nb(x))}</li>`).join('')}</ul></div>`:''}</div>`:''}`};
-const nav=()=>{const el=document.getElementById('months');if(MONTHS.length<2){el.innerHTML='';return}el.innerHTML=MONTHS.map(x=>`<a href="#k=${KS}&m=${x.id}" class="${x.id===M.id?'on':''}${monthDone(x.id)?' ok':''}">${monthDone(x.id)?I.check.replace('<svg','<svg width="18" height="18"'):''}${esc(cap(x.label))}</a>`).join('')};
+const nav=()=>{const el=document.getElementById('months');if(MONTHS.length<2){el.innerHTML='';return}el.innerHTML=MONTHS.map(x=>`<a href="#k=${KS}&m=${x.id}" class="${x.id===M.id?'on':''}${monthDone(x.id)?' ok':''}">${monthDone(x.id)?I.check.replace('<svg','<svg width="18" height="18"'):''}${esc(cap(x.label))}${x.open?' <small>en cours</small>':''}</a>`).join('')};
 const cur=()=>{const c=params().c;return c?S.find(x=>x.id===c&&x.docs.length):null};
-const render=async top=>{const p=params();const m=MONTHS.find(x=>x.id===p.m)||MONTHS[MONTHS.length-1];
+const render=async top=>{const p=params();const m=MONTHS.find(x=>x.id===p.m)||[...MONTHS].reverse().find(x=>!x.open)||MONTHS[MONTHS.length-1];
  if(!M||M.id!==m.id){if(!CACHE[m.id])CACHE[m.id]=await decJSON(m.f);M=CACHE[m.id];S=M.companies;load()}
  document.getElementById('h1').textContent='Compta de '+M.label;
  const s=cur();view.innerHTML=s?page(s):home();nav();if(top)window.scrollTo(0,0)};
