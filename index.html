@@ -319,7 +319,7 @@ ${s.recap?recapCard(s):''}
 ${s.todo.length||s.have.length?`<div class="info">${s.todo.length?`<div class="paper"><h4>Encore à recevoir</h4><ul>${s.todo.map(x=>`<li>${esc(nb(x))}</li>`).join('')}</ul></div>`:''}${s.have.length?`<div class="paper"><h4>Déjà chez toi</h4><ul>${s.have.map(x=>`<li>${esc(nb(x))}</li>`).join('')}</ul></div>`:''}</div>`:''}`};
 const nav=()=>{const el=document.getElementById('months');if(MONTHS.length<2){el.innerHTML='';return}el.innerHTML=MONTHS.map(x=>`<a href="#k=${KS}&m=${x.id}" class="${x.id===M.id?'on':''}${monthDone(x.id)?' ok':''}">${monthDone(x.id)?I.check.replace('<svg','<svg width="18" height="18"'):''}${esc(cap(x.label))}${x.open?' <small>en cours</small>':''}</a>`).join('')};
 const cur=()=>{const c=params().c;return c?S.find(x=>x.id===c&&x.docs.length):null};
-const render=async top=>{const p=params();const m=MONTHS.find(x=>x.id===p.m)||[...MONTHS].reverse().find(x=>!x.open)||MONTHS[MONTHS.length-1];
+const render=async top=>{const p=params();const m=MONTHS.find(x=>x.id===p.m)||MONTHS[MONTHS.length-1];
  if(!M||M.id!==m.id){if(!CACHE[m.id])CACHE[m.id]=await decJSON(m.f);M=CACHE[m.id];S=M.companies;load()}
  document.getElementById('h1').textContent='Compta de '+M.label;
  const s=cur();view.innerHTML=s?page(s):home();nav();if(top)window.scrollTo(0,0)};
